@@ -1,0 +1,73 @@
+name: Check upstream and publish tested update
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+  actions: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Resolve latest upstream commit
+        id: upstream
+        shell: bash
+        run: |
+          current=$(tr -d '\r\n' < upstream-ref.txt)
+          latest=$(git ls-remote https://github.com/mir-ashiq/canvix.git HEAD | cut -f1)
+          echo "current=$current" >> "$GITHUB_OUTPUT"
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+          if [[ "$current" == "$latest" ]]; then echo "changed=false" >> "$GITHUB_OUTPUT"; else echo "changed=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Stop when upstream is unchanged
+        if: steps.upstream.outputs.changed != 'true'
+        run: echo 'No new upstream commit.'
+      - name: Fetch candidate and apply maintained patch
+        if: steps.upstream.outputs.changed == 'true'
+        run: bash scripts/prepare-source.sh "${{ steps.upstream.outputs.latest }}"
+      - uses: actions/setup-node@v4
+        if: steps.upstream.outputs.changed == 'true'
+        with:
+          node-version: 22
+      - name: Install candidate dependencies
+        if: steps.upstream.outputs.changed == 'true'
+        working-directory: canvix-src
+        run: npm ci --no-audit --no-fund
+      - name: Type check
+        if: steps.upstream.outputs.changed == 'true'
+        working-directory: canvix-src
+        run: npm run typecheck
+      - name: Lint
+        if: steps.upstream.outputs.changed == 'true'
+        working-directory: canvix-src
+        run: npm run lint
+      - name: Test
+        if: steps.upstream.outputs.changed == 'true'
+        working-directory: canvix-src
+        run: npm test -- --reporter=dot
+      - name: Production build
+        if: steps.upstream.outputs.changed == 'true'
+        working-directory: canvix-src
+        run: npm run build
+      - name: Record tested upstream and bump app version
+        if: steps.upstream.outputs.changed == 'true'
+        run: |
+          printf '%s\n' '${{ steps.upstream.outputs.latest }}' > upstream-ref.txt
+          python scripts/bump-version.py
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add upstream-ref.txt canvix/config.yaml
+          git commit -m "chore: adopt Canvix ${{ steps.upstream.outputs.latest }}"
+          git push origin HEAD:main
+      - name: Publish the tested update
+        if: steps.upstream.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run build-test-publish.yml --ref main

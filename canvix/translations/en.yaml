@@ -1,0 +1,19 @@
+configuration:
+  secure_cookie:
+    name: Secure session cookie
+    description: Enable for HTTPS or a secure reverse proxy. Leave off for direct HTTP on a trusted LAN.
+  zai_base_url:
+    name: AI provider URL
+    description: Optional OpenAI-compatible endpoint used by Canvix AI features.
+  zai_api_key:
+    name: AI provider API key
+    description: Optional key for the configured AI endpoint.
+  pexels_api_key:
+    name: Pexels API key
+    description: Optional key for stock photo and video search.
+  pixabay_api_key:
+    name: Pixabay API key
+    description: Optional key for stock media search.
+  freesound_api_key:
+    name: Freesound API key
+    description: Optional key for sound search.

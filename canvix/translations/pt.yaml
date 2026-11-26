@@ -1,0 +1,19 @@
+configuration:
+  secure_cookie:
+    name: Cookie de sessão seguro
+    description: Ative para HTTPS ou proxy reverso seguro; deixe desativado no acesso HTTP direto pela LAN.
+  zai_base_url:
+    name: URL do provedor de IA
+    description: Endpoint opcional compatível com OpenAI para recursos de IA do Canvix.
+  zai_api_key:
+    name: Chave de API do provedor de IA
+    description: Chave opcional do endpoint de IA configurado.
+  pexels_api_key:
+    name: Chave de API do Pexels
+    description: Chave opcional para pesquisa de fotos e vídeos.
+  pixabay_api_key:
+    name: Chave de API do Pixabay
+    description: Chave opcional para pesquisa de mídia.
+  freesound_api_key:
+    name: Chave de API do Freesound
+    description: Chave opcional para pesquisa de áudio.

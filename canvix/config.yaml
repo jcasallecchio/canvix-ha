@@ -1,0 +1,33 @@
+name: Canvix
+slug: canvix
+version: "1.0.0"
+description: Self-hosted graphic design editor with a dedicated PostgreSQL database
+url: https://github.com/jcasallecchio/canvix-ha
+arch:
+  - amd64
+machine:
+  - generic-x86-64
+startup: application
+boot: auto
+init: false
+timeout: 45
+image: ghcr.io/jcasallecchio/canvix-ha/{arch}
+webui: http://[HOST]:[PORT:3000]
+watchdog: http://[HOST]:[PORT:3000]/api/health
+ports:
+  3000/tcp: 8095
+ports_description:
+  3000/tcp: Canvix web interface
+backup: cold
+backup_exclude:
+  - "postgres/postgresql.log"
+  - "postgres/pg_stat_tmp/*"
+options:
+  secure_cookie: false
+schema:
+  secure_cookie: bool
+  zai_base_url: "url?"
+  zai_api_key: "password?"
+  pexels_api_key: "password?"
+  pixabay_api_key: "password?"
+  freesound_api_key: "password?"

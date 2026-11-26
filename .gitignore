@@ -1,0 +1,8 @@
+canvix-src/
+node_modules/
+.env
+.env.*
+!.env.example
+*.log
+test-results/
+coverage/

@@ -1,0 +1,53 @@
+diff --git a/src/lib/auth/session.test.ts b/src/lib/auth/session.test.ts
+index ba1fe36..9dc562f 100644
+--- a/src/lib/auth/session.test.ts
++++ b/src/lib/auth/session.test.ts
+@@ -87,6 +87,26 @@ describe('getSessionUser', () => {
+ })
+ 
+ describe('createSession', () => {
++  it('allows direct HTTP deployments to disable Secure cookies explicitly', async () => {
++    vi.stubEnv('NODE_ENV', 'production')
++    vi.stubEnv('CANVIX_SECURE_COOKIE', 'false')
++    const res = NextResponse.json({})
++    await createSession(USER.id, res)
++    const session = res.headers.getSetCookie().find((c) => c.startsWith(`${SESSION_COOKIE}=`))
++    expect(session?.toLowerCase()).not.toContain('; secure')
++    vi.unstubAllEnvs()
++  })
++
++  it('keeps Secure cookies when an HTTPS reverse proxy is configured', async () => {
++    vi.stubEnv('NODE_ENV', 'production')
++    vi.stubEnv('CANVIX_SECURE_COOKIE', 'true')
++    const res = NextResponse.json({})
++    await createSession(USER.id, res)
++    const session = res.headers.getSetCookie().find((c) => c.startsWith(`${SESSION_COOKIE}=`))
++    expect(session?.toLowerCase()).toContain('; secure')
++    vi.unstubAllEnvs()
++  })
++
+   it('stores sha256(token) and sets a hardened cookie', async () => {
+     const res = NextResponse.json({})
+     await createSession(USER.id, res)
+diff --git a/src/lib/auth/session.ts b/src/lib/auth/session.ts
+index 0f9b92d..178ba0f 100644
+--- a/src/lib/auth/session.ts
++++ b/src/lib/auth/session.ts
+@@ -38,7 +38,16 @@ export function sessionIdFor(token: string): string {
+ }
+ 
+ function cookieOptions() {
+-  const secure = process.env.NODE_ENV === 'production'
++  // Self-hosted installs may be served directly over HTTP on a LAN,
++  // while reverse-proxy/Tunnel installs should keep Secure enabled.
++  // CANVIX_SECURE_COOKIE is an explicit deployment override; unset
++  // preserves the upstream production default.
++  const secureOverride = process.env.CANVIX_SECURE_COOKIE?.toLowerCase()
++  const secure = secureOverride === 'true' || secureOverride === '1'
++    ? true
++    : secureOverride === 'false' || secureOverride === '0'
++      ? false
++      : process.env.NODE_ENV === 'production'
+   return {
+     httpOnly: true,
+     sameSite: 'lax' as const,

@@ -1,0 +1,10 @@
+.git
+.github
+node_modules
+canvix-src/node_modules
+canvix-src/.next
+canvix-src/.git
+canvix-src/.env*
+outputs
+work
+*.log

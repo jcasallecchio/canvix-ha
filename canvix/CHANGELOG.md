@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2 — upload anônimo em HTTP LAN
+
+- Cookies anônimos agora respeitam `secure_cookie`, corrigindo uploads anônimos por HTTP na rede local e mantendo `Secure` quando a opção está ativada.
+- Smoke test inclui upload anônimo; patch validado sobre o commit upstream fixado.
+
 ## 1.0.1 — atualização de validação
 
 - Rebuild versionado para validar a atualização nativa pelo Supervisor sem alterar os dados persistentes.

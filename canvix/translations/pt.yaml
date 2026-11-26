@@ -1,7 +1,7 @@
 configuration:
   secure_cookie:
-    name: Cookie de sessão seguro
-    description: Ative para HTTPS ou proxy reverso seguro; deixe desativado no acesso HTTP direto pela LAN.
+    name: Cookies seguros
+    description: Define o atributo Secure nos cookies de sessão e de visitantes; ative para HTTPS e desative no acesso HTTP direto pela LAN.
   zai_base_url:
     name: URL do provedor de IA
     description: Endpoint opcional compatível com OpenAI para recursos de IA do Canvix.

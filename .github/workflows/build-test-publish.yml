@@ -72,7 +72,8 @@ jobs:
           username="smoke-$(date +%s)-$RANDOM"
           password="Canvix-Smoke-$RANDOM-$(date +%s)!"
           cookiejar="$(mktemp)"
-          trap 'rm -f "$cookiejar"' EXIT
+          anon_cookiejar="$(mktemp)"
+          trap 'rm -f "$cookiejar" "$anon_cookiejar"' EXIT
           origin="http://127.0.0.1:3000"
           register_status=$(curl -sS -o /tmp/register.json -w '%{http_code}' -c "$cookiejar" -b "$cookiejar" -H "Origin: $origin" -H 'Content-Type: application/json' -d "$(jq -nc --arg u "$username" --arg p "$password" '{username:$u,password:$p}')" "$origin/api/auth/register")
           [[ "$register_status" == 201 ]]
@@ -89,6 +90,11 @@ jobs:
           curl -fsS -X PUT -b "$cookiejar" -c "$cookiejar" -H "Origin: $origin" -H 'Content-Type: application/json' -d "{\"expectedSize\":$media_size}" "$origin/api/media/$media_id" | jq -e --arg id "$media_id" '.id == $id' >/dev/null
           curl -fsS -b "$cookiejar" "$origin/api/media/$media_id" -o /tmp/canvix-smoke-download.png
           cmp /tmp/canvix-smoke.png /tmp/canvix-smoke-download.png
+          # Exercise anonymous upload over direct HTTP. Secure cookies
+          # must follow CANVIX_SECURE_COOKIE or the PATCH loses attribution.
+          anon_media_id=$(curl -fsS -b "$anon_cookiejar" -c "$anon_cookiejar" -H "Origin: $origin" -H 'Content-Type: application/json' -d "$(jq -nc --argjson n "$(wc -c < /tmp/canvix-smoke.png)" '{mime:"image/png",size:$n,name:"anonymous-smoke.png"}')" "$origin/api/media" | jq -er '.id')
+          curl -fsS -X PATCH -b "$anon_cookiejar" -c "$anon_cookiejar" -H "Origin: $origin" -H 'Content-Type: application/octet-stream' --data-binary @/tmp/canvix-smoke.png "$origin/api/media/$anon_media_id?offset=0" | jq -e '.size > 0' >/dev/null
+          curl -fsS -X PUT -b "$anon_cookiejar" -c "$anon_cookiejar" -H "Origin: $origin" -H 'Content-Type: application/json' -d "{\"expectedSize\":$(wc -c < /tmp/canvix-smoke.png)}" "$origin/api/media/$anon_media_id" | jq -e --arg id "$anon_media_id" '.id == $id' >/dev/null
           saved_json=$(jq -c --arg src "/api/media/$media_id" '.pages[0].elements += [{id:"smoke-image",type:"image",x:48,y:48,width:32,height:32,src:$src}] | {pages:.pages}' <<< "$design_json")
           curl -fsS -X PUT -b "$cookiejar" -c "$cookiejar" -H "Origin: $origin" -H 'Content-Type: application/json' -d "$saved_json" "$origin/api/designs/$design_id" | jq -e '.ok == true or .id != null' >/dev/null
           curl -fsS -b "$cookiejar" "$origin/api/designs/$design_id" | jq -e --arg id "$media_id" '.pages[0].elements[-1].src == ("/api/media/"+$id)' >/dev/null

@@ -6,7 +6,7 @@ App nativo para executar o editor open-source Canvix com PostgreSQL dedicado, ar
 
 - Home Assistant: `192.168.15.83`
 - Endereço direto: `http://192.168.15.83:8095`
-- Versão instalada e publicada: `1.0.1` (`ghcr.io/jcasallecchio/canvix-ha/amd64:1.0.1`)
+- Versão instalada e publicada: `1.0.2` (`ghcr.io/jcasallecchio/canvix-ha/amd64:1.0.2`)
 - Repositório público do app: [github.com/jcasallecchio/canvix-ha](https://github.com/jcasallecchio/canvix-ha)
 - Auto boot e watchdog habilitados; instalação de atualizações permanece manual.
 - Ingress desativado até validação específica das rotas e ativos Next.js.

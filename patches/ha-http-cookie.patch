@@ -1,3 +1,64 @@
+diff --git a/src/lib/auth/anon.test.ts b/src/lib/auth/anon.test.ts
+new file mode 100644
+index 0000000..1ae92d0
+--- /dev/null
++++ b/src/lib/auth/anon.test.ts
+@@ -0,0 +1,33 @@
++import { beforeEach, describe, expect, it, vi } from 'vitest'
++import { NextResponse } from 'next/server'
++import { ANON_COOKIE, setAnonCookie } from './anon'
++
++describe('setAnonCookie', () => {
++  beforeEach(() => vi.unstubAllEnvs())
++
++  it('allows direct HTTP deployments to disable Secure cookies explicitly', () => {
++    vi.stubEnv('NODE_ENV', 'production')
++    vi.stubEnv('CANVIX_SECURE_COOKIE', 'false')
++    const res = NextResponse.json({})
++    setAnonCookie(res, 'test-token')
++    const cookie = res.headers.getSetCookie().find((value) => value.startsWith(`${ANON_COOKIE}=`))
++    expect(cookie?.toLowerCase()).not.toContain('; secure')
++  })
++
++  it('keeps Secure cookies when an HTTPS reverse proxy is configured', () => {
++    vi.stubEnv('NODE_ENV', 'production')
++    vi.stubEnv('CANVIX_SECURE_COOKIE', 'true')
++    const res = NextResponse.json({})
++    setAnonCookie(res, 'test-token')
++    const cookie = res.headers.getSetCookie().find((value) => value.startsWith(`${ANON_COOKIE}=`))
++    expect(cookie?.toLowerCase()).toContain('; secure')
++  })
++
++  it('preserves the production Secure default when no override is set', () => {
++    vi.stubEnv('NODE_ENV', 'production')
++    const res = NextResponse.json({})
++    setAnonCookie(res, 'test-token')
++    const cookie = res.headers.getSetCookie().find((value) => value.startsWith(`${ANON_COOKIE}=`))
++    expect(cookie?.toLowerCase()).toContain('; secure')
++  })
++})
+diff --git a/src/lib/auth/anon.ts b/src/lib/auth/anon.ts
+index 61aee67..3c56366 100644
+--- a/src/lib/auth/anon.ts
++++ b/src/lib/auth/anon.ts
+@@ -50,10 +50,16 @@ export function anonHashFrom(req: NextRequest): string | null {
+ 
+ /** (Re)attach the anon cookie to a response. */
+ export function setAnonCookie(res: NextResponse, token: string): void {
++  const secureOverride = process.env.CANVIX_SECURE_COOKIE?.toLowerCase()
++  const secure = secureOverride === 'true' || secureOverride === '1'
++    ? true
++    : secureOverride === 'false' || secureOverride === '0'
++      ? false
++      : process.env.NODE_ENV === 'production'
+   res.cookies.set(ANON_COOKIE, token, {
+     httpOnly: true,
+     sameSite: 'lax' as const,
+-    secure: process.env.NODE_ENV === 'production',
++    secure,
+     path: '/',
+     maxAge: ANON_TTL_DAYS * 24 * 60 * 60,
+   })
 diff --git a/src/lib/auth/session.test.ts b/src/lib/auth/session.test.ts
 index ba1fe36..9dc562f 100644
 --- a/src/lib/auth/session.test.ts

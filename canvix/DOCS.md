@@ -18,7 +18,7 @@ Ingress permanece desligado porque ainda não foi validado com rotas e ativos Ne
 
 | Opção | Padrão | Uso |
 |---|---:|---|
-| `secure_cookie` | `false` | Define o atributo `Secure` do cookie de sessão. Ative para HTTPS; mantenha desligado para HTTP na LAN. |
+| `secure_cookie` | `false` | Define o atributo `Secure` nos cookies de sessão e visitantes. Ative para HTTPS; mantenha desligado para HTTP na LAN. |
 | `zai_base_url` | vazio | Endpoint compatível usado por recursos opcionais de IA. |
 | `zai_api_key` | vazio | Chave opcional do provedor de IA configurado. |
 | `pexels_api_key` | vazio | Pesquisa opcional de mídia. |
@@ -61,7 +61,9 @@ Antes de uma atualização que altere schema, faça backup do app. Selecionar um
 - Reinício do app e atualização Supervisor `1.0.0 → 1.0.1`: `/api/health` respondeu `ok`; conta, design e todos os bytes da mídia permaneceram no PostgreSQL.
 - Os dados temporários das contas/projetos de QA e da mídia foram removidos depois dos testes.
 - Typecheck, lint, testes e build local upstream: aprovados; detalhes e limitações estão no relatório entregue junto ao projeto.
-- Não foram testados: restauração efetiva de backup, Ingress, download de exportação no navegador, recursos de IA externos, acesso por HTTPS externo ou encaminhamento via Cloudflare.
+- 1.0.2: o cookie anônimo passou a respeitar `secure_cookie`, corrigindo uploads de imagens sem login por HTTP na LAN. O patch sobre o upstream fixado passou typecheck, lint e 1745 testes unitários.
+- Exportações reais pela interface em navegador headless: PNG 2160×1440 com transparência, SVG com mídia inline, PDF de duas páginas, WebP e PPTX válido.
+- Restauração efetiva de backup, Ingress, recursos de IA externos, HTTPS externo e encaminhamento via Cloudflare continuam sem validação.
 
 ## Resolução de problemas
 

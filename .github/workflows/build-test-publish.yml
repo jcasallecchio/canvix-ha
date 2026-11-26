@@ -68,6 +68,31 @@ jobs:
           if [[ "$ready" != true ]]; then docker logs canvix-smoke; exit 1; fi
           docker exec canvix-smoke gosu postgres /usr/lib/postgresql/17/bin/psql -d canvix -Atqc "SELECT 1 FROM _prisma_migrations LIMIT 1" | grep -q 1
           docker exec canvix-smoke gosu postgres /usr/lib/postgresql/17/bin/psql -d canvix -v ON_ERROR_STOP=1 -c "CREATE TABLE canvix_smoke_state (value text PRIMARY KEY); INSERT INTO canvix_smoke_state VALUES ('persisted')"
+          # Exercise real account, design save/read, and persistent media APIs.
+          username="smoke-$(date +%s)-$RANDOM"
+          password="Canvix-Smoke-$RANDOM-$(date +%s)!"
+          cookiejar="$(mktemp)"
+          trap 'rm -f "$cookiejar"' EXIT
+          origin="http://127.0.0.1:3000"
+          register_status=$(curl -sS -o /tmp/register.json -w '%{http_code}' -c "$cookiejar" -b "$cookiejar" -H "Origin: $origin" -H 'Content-Type: application/json' -d "$(jq -nc --arg u "$username" --arg p "$password" '{username:$u,password:$p}')" "$origin/api/auth/register")
+          [[ "$register_status" == 201 ]]
+          curl -fsS -b "$cookiejar" "$origin/api/auth/me" | jq -e --arg u "$username" '.user.username == $u' >/dev/null
+          curl -fsS -X POST -b "$cookiejar" -c "$cookiejar" -H "Origin: $origin" -H 'Content-Type: application/json' -d '{}' "$origin/api/auth/logout" >/dev/null
+          curl -fsS -b "$cookiejar" -c "$cookiejar" -H "Origin: $origin" -H 'Content-Type: application/json' -d "$(jq -nc --arg u "$username" --arg p "$password" '{username:$u,password:$p}')" "$origin/api/auth/login" | jq -e --arg u "$username" '.user.username == $u' >/dev/null
+          design_json=$(jq -nc '{name:"Canvix CI acceptance",width:128,height:128,source:"blank",pages:[{id:"smoke-page",name:"Page 1",width:128,height:128,elements:[{id:"smoke-text",type:"text",x:8,y:8,width:100,height:20,text:"persisted design"},{id:"smoke-shape",type:"rect",x:8,y:40,width:32,height:32,fill:"#6d28d9"}]}]}')
+          design_id=$(curl -fsS -b "$cookiejar" -c "$cookiejar" -H "Origin: $origin" -H 'Content-Type: application/json' -d "$design_json" "$origin/api/designs" | jq -er '.id')
+          curl -fsS -b "$cookiejar" "$origin/api/designs/$design_id" | jq -e '.pages[0].elements|length == 2' >/dev/null
+          printf '\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0bIDAT\x08\xd7c\xf8\xcf\xc0\x00\x00\x03\x01\x01\x00\xc9\xfe\x92\xef\x00\x00\x00\x00IEND\xaeB`\x82' > /tmp/canvix-smoke.png
+          media_id=$(curl -fsS -b "$cookiejar" -c "$cookiejar" -H "Origin: $origin" -H 'Content-Type: application/json' -d "$(jq -nc --argjson n "$(wc -c < /tmp/canvix-smoke.png)" '{mime:"image/png",size:$n,name:"smoke.png"}')" "$origin/api/media" | jq -er '.id')
+          curl -fsS -X PATCH -b "$cookiejar" -c "$cookiejar" -H "Origin: $origin" -H 'Content-Type: application/octet-stream' --data-binary @/tmp/canvix-smoke.png "$origin/api/media/$media_id?offset=0" | jq -e '.size > 0' >/dev/null
+          media_size=$(wc -c < /tmp/canvix-smoke.png)
+          curl -fsS -X PUT -b "$cookiejar" -c "$cookiejar" -H "Origin: $origin" -H 'Content-Type: application/json' -d "{\"expectedSize\":$media_size}" "$origin/api/media/$media_id" | jq -e --arg id "$media_id" '.id == $id' >/dev/null
+          curl -fsS -b "$cookiejar" "$origin/api/media/$media_id" -o /tmp/canvix-smoke-download.png
+          cmp /tmp/canvix-smoke.png /tmp/canvix-smoke-download.png
+          saved_json=$(jq -c --arg src "/api/media/$media_id" '.pages[0].elements += [{id:"smoke-image",type:"image",x:48,y:48,width:32,height:32,src:$src}] | {pages:.pages}' <<< "$design_json")
+          curl -fsS -X PUT -b "$cookiejar" -c "$cookiejar" -H "Origin: $origin" -H 'Content-Type: application/json' -d "$saved_json" "$origin/api/designs/$design_id" | jq -e '.ok == true or .id != null' >/dev/null
+          curl -fsS -b "$cookiejar" "$origin/api/designs/$design_id" | jq -e --arg id "$media_id" '.pages[0].elements[-1].src == ("/api/media/"+$id)' >/dev/null
+          rm -f /tmp/register.json /tmp/canvix-smoke-download.png
           docker restart canvix-smoke
           ready=false
           for _ in $(seq 1 24); do
@@ -77,6 +102,11 @@ jobs:
           if [[ "$ready" != true ]]; then docker logs canvix-smoke; exit 1; fi
           docker exec canvix-smoke gosu postgres /usr/lib/postgresql/17/bin/psql -d canvix -Atqc "SELECT value FROM canvix_smoke_state" | grep -qx persisted
           docker exec canvix-smoke test -s /data/.db-password
+          curl -fsS -b "$cookiejar" "$origin/api/auth/me" | jq -e --arg u "$username" '.user.username == $u' >/dev/null
+          curl -fsS -b "$cookiejar" "$origin/api/designs/$design_id" | jq -e --arg id "$media_id" '.pages[0].elements[-1].src == ("/api/media/"+$id)' >/dev/null
+          curl -fsS -b "$cookiejar" "$origin/api/media/$media_id" -o /tmp/canvix-smoke-after-restart.png
+          cmp /tmp/canvix-smoke.png /tmp/canvix-smoke-after-restart.png
+          rm -f /tmp/canvix-smoke.png /tmp/canvix-smoke-after-restart.png
       - name: Remove isolated smoke container
         if: always()
         run: docker rm -f canvix-smoke 2>/dev/null || true; docker volume rm canvix-smoke-data 2>/dev/null || true
